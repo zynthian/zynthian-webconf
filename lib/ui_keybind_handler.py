@@ -4,7 +4,7 @@
 #
 # UI Keyboard Binding Handler
 #
-# Copyright (C) 2019 Brian Walton <brian@riban.co.uk>
+# Copyright (C) 2019 Brian Walton <riban@zynthian.org>
 #
 # ********************************************************************
 #
