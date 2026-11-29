@@ -56,6 +56,9 @@
         background: transparent;
         overflow: hidden;
     }
+    /* Power save mode (UI "power_save" feedback): dim the screen like the device does */
+    #novnc-screen, #vncVisualNode { transition: filter 0.5s; }
+    body.power-save #novnc-screen, body.power-save #vncVisualNode { filter: brightness(0.2); }
     /* Responsive, Proportionate VNC Frame Wrapper */
     .vnc-frame {
         width: 100%;
@@ -812,6 +815,8 @@
             console.log("Connected to Zynthian UI Websocket");
             // Feedback streams are sent only when subscribed (the UI replies with the current value)
             zynWS.send("/subscribe wsled_state");
+            // Separate command: a UI without "power_save" feedback replies with an error but still sends the LEDs
+            zynWS.send("/subscribe power_save");
         };
         zynWS.onmessage = (event) => {
             console.log("Incomming Data => " + event.data)
@@ -821,6 +826,7 @@
                     queueLedState(data["wsled_state"])
                     setLedState(1)
                 }
+                if ("power_save" in data) setPowerSave(data["power_save"]);
             } catch (error) {
                 console.error("Failed to parse incoming packet:", error);
             }
@@ -828,6 +834,7 @@
         zynWS.onclose = () => {
             console.log("Disconnected from Zynthian UI Websocket");
             setLedStateOff();
+            setPowerSave(false);
             if (proxied) {
                 if (window.zrCheckSession) window.zrCheckSession();   // demo: did the session end?
             } else {
@@ -835,6 +842,12 @@
                 zynWSRetry = setTimeout(zynWSConnect, 3000);
             }
         };
+    }
+
+    // Power save mode: the device dims its display, but the VNC view mirrors the framebuffer, which doesn't
+    // change. Dim the view here too, so the user knows the first touch/press only wakes the device.
+    function setPowerSave(on) {
+        document.body.classList.toggle("power-save", !!on);
     }
 
     //-----------------------------------------------------------------------------
