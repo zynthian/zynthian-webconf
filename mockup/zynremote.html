@@ -833,8 +833,8 @@
         };
         zynWS.onclose = () => {
             console.log("Disconnected from Zynthian UI Websocket");
-            setLedStateOff();
             setPowerSave(false);
+            setLedStateOff();
             if (proxied) {
                 if (window.zrCheckSession) window.zrCheckSession();   // demo: did the session end?
             } else {
@@ -846,8 +846,49 @@
 
     // Power save mode: the device dims its display, but the VNC view mirrors the framebuffer, which doesn't
     // change. Dim the view here too, so the user knows the first touch/press only wakes the device.
+    // The LEDs are off, but for LED 0 pulsing slowly in green (animated here, the UI doesn't send it).
     function setPowerSave(on) {
         document.body.classList.toggle("power-save", !!on);
+        if (on) {
+            setLedStateOff();
+            if (!psPulseTimer) {
+                psPulseCount = 0;
+                psPulseStep = 0;
+                psPulseTimer = setInterval(psPulseUpdate, 50);
+            }
+        } else if (psPulseTimer) {
+            clearInterval(psPulseTimer);
+            psPulseTimer = null;
+            // Restore the LEDs, in case a pulse step was drawn after the state sent on wake-up
+            led_state = last_led_state;
+            setLedState(1);
+        }
+    }
+
+    // Power save pulse, like zynthian_wsleds_base.pulse(): updated every 50ms, 64 updates per cycle,
+    // fading in during the last 19 updates of the cycle, then fading out. Green peaks at ~114/255.
+    let psPulseTimer = null, psPulseCount = 0, psPulseStep = 0;
+
+    function psPulseUpdate() {
+        let level;
+        if (psPulseCount % 64 > 44) level = psPulseStep++;
+        else if (psPulseStep > 0) level = psPulseStep--;
+        else level = 0;
+        psPulseCount++;
+        const pos = v5_led_order.indexOf(0);    // Position of LED 0 in the mockup
+        const led_id = `led-${Math.floor(pos / 4) + 1}${pos % 4 + 1}`;
+        setLedColor(led_id, level ? mixColor(wscolor_off, wscolor_green, level * 6 / 240) : wscolor_off);
+    }
+
+    // Color between c1 (ratio 0) and c2 (ratio 1), both as "#RRGGBB"
+    function mixColor(c1, c2, ratio) {
+        ratio = Math.min(1, Math.max(0, ratio));
+        let res = "#";
+        for (let i = 1; i < 7; i += 2) {
+            const a = parseInt(c1.substr(i, 2), 16), b = parseInt(c2.substr(i, 2), 16);
+            res += Math.round(a + (b - a) * ratio).toString(16).padStart(2, "0");
+        }
+        return res;
     }
 
     //-----------------------------------------------------------------------------
@@ -875,6 +916,7 @@
 
     var v5_led_order = [0, 1, 2, 3, 7, 6, 5, 4, 8, 9, 10 , 11, 15, 14, 13, 12, 16, 17, 18, 19]
     var led_state = null
+    var last_led_state = null
 
     function setLedColor(led_id, color) {
         var elem = document.getElementById(led_id)
@@ -883,6 +925,7 @@
 
     function queueLedState(ls) {
         led_state = ls
+        last_led_state = ls
     }
 
     function setLedState(fix_order) {
