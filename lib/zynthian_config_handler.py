@@ -30,6 +30,7 @@ from time import sleep
 from subprocess import check_output, run
 
 import zynconf
+from lib import auth
 # Avoid unwanted debug messages from zynconf module
 zynconf_logger = logging.getLogger('zynconf')
 zynconf_logger.setLevel(logging.INFO)
@@ -61,7 +62,7 @@ class ZynthianBasicHandler(tornado.web.RequestHandler):
     reboot_flag_fpath = "/tmp/zynthian_reboot"
 
     def get_current_user(self):
-        return self.get_secure_cookie("user", max_age_days=5200)
+        return auth.get_current_user(self)
 
     def prepare(self):
         zynconf.load_config()
@@ -117,12 +118,15 @@ class ZynthianBasicHandler(tornado.web.RequestHandler):
             # Zynthian remote page (V5 mockup + noVNC viewer + piano/keys/MIDI over websocket).
             # Its connections are bridged by webconf (lib/zynremote_handler.py): works on http & https.
             info['novnc0_uri'] = f"{self.request.protocol}://{self.request.host}/mockup/zynremote.html"
-        if self.is_service_active("novnc1"):
-            info['novnc1_uri'] = f"{self.request.protocol}://{self.request.host}:6081/vnc.html"
+        if self.is_service_active("vncserver1"):
+            # Processor GUIs (display :1): noVNC served & bridged by webconf (same origin, no VNC password)
+            from lib.zynremote_handler import novnc_viewer_url
+            info['novnc1_uri'] = novnc_viewer_url(self.request, "/zynremote/vnc1")
 
         # If filebrowser is enabled, add access URI to info
         if self.is_service_active("filebrowser"):
-            info['filebrowser_uri'] = "http://{}:8099".format(self.request.host)
+            # Served by webconf (lib/filebrowser_proxy.py), behind its login
+            info['filebrowser_uri'] = f"{self.request.protocol}://{self.request.host}/filebrowser/"
 
         # Restore scroll position
         info['scrollTop'] = int(float(self.get_argument('_scrollTop', '0')))

@@ -30,6 +30,8 @@ import jsonpickle
 from typing import Optional, Awaitable
 
 import tornado.web
+
+from lib import auth
 from lib.audio_config_handler import AudioConfigHandler
 from lib.zynthian_websocket_handler import ZynthianWebSocketMessageHandler, ZynthianWebSocketMessage
 from zyngine.zynthian_engine_alsa_mixer import *
@@ -43,7 +45,7 @@ class AudioMixerHandler(tornado.web.RequestHandler):
     websocket_message_handler_list = []
 
     def get_current_user(self):
-        return self.get_secure_cookie("user")
+        return auth.get_current_user(self)
 
     @tornado.web.authenticated
     def post(self, ctrl, val):

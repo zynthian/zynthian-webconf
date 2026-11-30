@@ -41,6 +41,9 @@ from zyncoder.zyncore import lib_zyncore_init_minimal
 lib_zyncore_init_minimal()
 
 from lib.zynterm_handler import ZyntermHandler
+from lib.auth import WebSocketAuthMixin, AuthStaticFileHandler
+from lib.filebrowser_proxy import FilebrowserProxyHandler
+from lib.tls_cert import WebconfTLS, CACertHandler
 from lib.zynremote_handler import ZynremoteConfigHandler, ZynremoteUIWebSocketBridge, ZynremoteVNCBridge, ZynremoteAudioProxy
 from lib.audio_mixer_handler import AudioConfigMessageHandler, AudioMixerHandler
 from lib.repository_handler import RepositoryHandler
@@ -104,10 +107,18 @@ logging.getLogger().setLevel(level=log_level)
 # ------------------------------------------------------------------------------
 
 
-class CaptureLogStaticFileHandler(tornado.web.StaticFileHandler):
+class CaptureLogStaticFileHandler(AuthStaticFileHandler):
     def set_extra_headers(self, path):
         # Disable cache
         self.set_header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+
+# ------------------------------------------------------------------------------
+# Terminal websocket: logged users only
+# ------------------------------------------------------------------------------
+
+
+class AuthTermSocket(WebSocketAuthMixin, TermSocket):
+    pass
 
 # ------------------------------------------------------------------------------
 # Build Web App & Start Server
@@ -150,9 +161,9 @@ def make_app():
     return tornado.web.Application([
         (r"/$", DashboardHandler),
         (r"/mockup/capture/(.*\.log)$", CaptureLogStaticFileHandler, {'path': 'mockup/capture'}),
-        (r"/mockup/(.*)$", tornado.web.StaticFileHandler, {'path': 'mockup'}),
-        # noVNC client (JS modules), used by the remote page (mockup/zynremote.html) on real devices
-        (r"/novnc/(.*)$", tornado.web.StaticFileHandler,
+        (r"/mockup/(.*)$", AuthStaticFileHandler, {'path': 'mockup'}),
+        # noVNC client, used by the remote page (mockup/zynremote.html) and the processor GUIs viewer
+        (r"/novnc/(.*)$", AuthStaticFileHandler,
             {'path': os.path.join(os.environ.get('ZYNTHIAN_SW_DIR', '/zynthian/zynthian-sw'), 'noVNC')}),
         # Same-origin bridges for the remote page (ws/wss, see lib/zynremote_handler.py)
         (r"/zynremote/config$", ZynremoteConfigHandler),
@@ -160,6 +171,8 @@ def make_app():
         (r"/zynremote/vnc$", ZynremoteVNCBridge),
         (r"/zynremote/vnc1$", ZynremoteVNCBridge, {"port": 5901}),
         (r"/zynremote/audio/(.*)$", ZynremoteAudioProxy),
+        # File Browser (localhost only), behind the webconf login
+        (r"/filebrowser(?:/.*)?$", FilebrowserProxyHandler),
         # (r'/()$', tornado.web.StaticFileHandler, {'path': 'html', "default_filename": "index.html"}),
         (r"/help$", HelpHandler),
         (r"/help/(.*)$", HelpHandler),
@@ -217,19 +230,21 @@ def make_app():
         (r'/upload$', UploadHandler),
         (r"/ws$", ZynthianWebSocketHandler),
         (r"/zynterm", ZyntermHandler),
-        (r"/zynterm_ws", TermSocket, {'term_manager': term_manager}),
+        (r"/zynterm_ws", AuthTermSocket, {'term_manager': term_manager}),
+        # Root certificate of this zynthian's local CA (install it in the browser => no HTTPS warnings)
+        (r"/cert/(zynthian-ca\.crt)$", CACertHandler),
         (r"/xstatic/(.*)", tornado_xstatic.XStaticFileHandler,
          {'allowed_modules': ['termjs']})
     ], **settings)
 
 
 async def amain():
+    # Certificate signed by this zynthian's CA, renewed when the names / IP addresses change
+    tls = WebconfTLS()
     app = make_app()
     app.listen(os.environ.get('ZYNTHIAN_WEBCONF_PORT', 80), max_body_size=MAX_STREAMED_SIZE)
-    app.listen(443, max_body_size=MAX_STREAMED_SIZE, ssl_options={
-        "certfile": "cert/cert.pem",
-        "keyfile": "cert/key.pem"
-    })
+    app.listen(443, max_body_size=MAX_STREAMED_SIZE, ssl_options=tls.ssl_context)
+    tls.start_monitor()
     await asyncio.Event().wait()
 
 

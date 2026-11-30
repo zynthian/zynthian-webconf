@@ -31,6 +31,7 @@ import base64
 import logging
 import tornado.web
 
+from lib import auth
 from lib.zynthian_config_handler import ZynthianBasicHandler
 from zyngine.zynthian_legacy_snapshot import zynthian_legacy_snapshot
 
@@ -344,7 +345,7 @@ class SnapshotConfigHandler(ZynthianBasicHandler):
 class SnapshotRemoveChainHandler(tornado.web.RequestHandler):
 
     def get_current_user(self):
-        return self.get_secure_cookie("user")
+        return auth.get_current_user(self)
 
     @tornado.web.authenticated
     def post(self, snapshot_file_b64, chain):
@@ -374,7 +375,7 @@ class SnapshotRemoveChainHandler(tornado.web.RequestHandler):
 class SnapshotRemoveOptionHandler(tornado.web.RequestHandler):
 
     def get_current_user(self):
-        return self.get_secure_cookie("user")
+        return auth.get_current_user(self)
 
     @tornado.web.authenticated
     def post(self, snapshot_file_b64, remove_option_key):
@@ -405,7 +406,7 @@ class SnapshotAddOptionsHandler(tornado.web.RequestHandler):
     PROFILES_DIRECTORY = "%s/midi-profiles" % os.environ.get("ZYNTHIAN_CONFIG_DIR")
 
     def get_current_user(self):
-        return self.get_secure_cookie("user")
+        return auth.get_current_user(self)
 
     @tornado.web.authenticated
     def post(self, snapshot_file_b64, midi_profile_script_b64):
@@ -452,7 +453,7 @@ class SnapshotAddOptionsHandler(tornado.web.RequestHandler):
 class SnapshotDownloadHandler(tornado.web.RequestHandler):
 
     def get_current_user(self):
-        return self.get_secure_cookie("user")
+        return auth.get_current_user(self)
 
     @tornado.web.authenticated
     def get(self, fpath_b64):
