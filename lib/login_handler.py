@@ -27,6 +27,8 @@ import PAM
 import logging
 import tornado.web
 
+from lib import auth as webauth
+
 # ------------------------------------------------------------------------------
 # Login Handler
 # ------------------------------------------------------------------------------
@@ -35,6 +37,10 @@ import tornado.web
 class LoginHandler(tornado.web.RequestHandler):
 
     def get(self, errors=None):
+        # Default password => no login (see lib/auth.py)
+        if errors is None and webauth.is_default_password():
+            self.redirect(webauth.safe_next_url(self.get_argument("next", "")))
+            return
         self.render("config.html", info={}, body="login_block.html",
                     title="Login", config=None, errors=errors)
 
@@ -67,14 +73,11 @@ class LoginHandler(tornado.web.RequestHandler):
             logging.error(e)
             self.get({"PASSWORD": "Authentication Failure"})
         else:
-            self.set_secure_cookie("user", "root", expires_days=3650)
-            if self.get_argument("next", ""):
-                self.redirect(self.get_argument("next"))
-            else:
-                self.redirect("/")
+            self.set_secure_cookie("user", "root", expires_days=3650, httponly=True, samesite="Lax")
+            self.redirect(webauth.safe_next_url(self.get_argument("next", "")))
 
 
 class LogoutHandler(tornado.web.RequestHandler):
     def get(self):
         self.clear_cookie('user')
-        self.redirect(self.get_argument('next', '/'))
+        self.redirect(webauth.safe_next_url(self.get_argument('next', '/')))

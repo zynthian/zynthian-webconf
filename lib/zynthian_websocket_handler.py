@@ -27,6 +27,8 @@ import asyncio
 import jsonpickle
 import tornado.websocket
 
+from lib.auth import WebSocketAuthMixin
+
 # ------------------------------------------------------------------------------
 # Zynthian Websocket Handling
 # ------------------------------------------------------------------------------
@@ -77,11 +79,9 @@ class ZynthianWebSocketMessage(object):
         self._data = value
 
 
-class ZynthianWebSocketHandler(tornado.websocket.WebSocketHandler):
+class ZynthianWebSocketHandler(WebSocketAuthMixin, tornado.websocket.WebSocketHandler):
+    """Logged users only, same origin only (tornado's default check_origin)"""
     handlers = []
-
-    def check_origin(self, origin):
-        return True
 
     # the client connected
     def open(self):

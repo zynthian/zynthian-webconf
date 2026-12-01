@@ -30,6 +30,7 @@ import logging
 import tornado.web
 from subprocess import check_output
 
+from lib import auth as webauth
 from lib.zynthian_config_handler import ZynthianConfigHandler
 
 # ------------------------------------------------------------------------------
@@ -55,8 +56,15 @@ class SecurityConfigHandler(ZynthianConfigHandler):
 
     @tornado.web.authenticated
     def get(self, errors=None):
-        # Get Hostname
-        config = {
+        config = {}
+        if webauth.is_default_password():
+            config['DEFAULT_PASSWORD_MESSAGE'] = {
+                'type': 'html',
+                'content': "<div class='alert alert-warning'>The default password is in use, so webconf, "
+                           "the remote access (mockup) and the VNC viewers don't ask for any login. "
+                           "Set your own password to protect them.</div>"
+            }
+        config.update({
             'CURRENT_PASSWORD': {
                 'type': 'password',
                 'title': 'Current password',
@@ -71,6 +79,15 @@ class SecurityConfigHandler(ZynthianConfigHandler):
                 'type': 'password',
                 'title': 'Repeat password',
                 'value': '*'
+            },
+            'HTTPS_CERTIFICATE': {
+                'type': 'html',
+                'content': "<div class='alert alert-info'><b>HTTPS without warnings:</b> "
+                           "<a href='/cert/zynthian-ca.crt'>download this zynthian's certificate</a> and install it "
+                           "as a trusted certificate authority in your browser or OS (Firefox: Settings &gt; "
+                           "Certificates &gt; Authorities &gt; Import; Chrome / Edge / Windows / macOS: system "
+                           "certificate manager, \"trusted root\"). It's only valid for this zynthian's local names "
+                           "and addresses. You must install it again after changing the hostname or regenerating the keys.</div>"
             },
             'HOSTNAME': {
                 'type': 'text',
@@ -99,7 +116,7 @@ class SecurityConfigHandler(ZynthianConfigHandler):
                 'type': 'hidden',
                 'value': ''
             }
-        }
+        })
         super().get("Security/Access", config, errors)
 
     @tornado.web.authenticated

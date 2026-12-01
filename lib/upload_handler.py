@@ -29,6 +29,7 @@ import jsonpickle
 import tornado.websocket
 from tornadostreamform.multipart_streamer import MultiPartStreamer, TemporaryFileStreamedPart
 
+from lib import auth
 from lib.zynthian_websocket_handler import ZynthianWebSocketMessageHandler, ZynthianWebSocketMessage
 
 # ------------------------------------------------------------------------------
@@ -145,7 +146,7 @@ class UploadProgressHandler(ZynthianWebSocketMessageHandler):
 class UploadHandler(tornado.web.RequestHandler):
 
     def get_current_user(self):
-        return self.get_secure_cookie("user")
+        return auth.get_current_user(self)
 
     @tornado.web.authenticated
     def get(self, errors=None):
