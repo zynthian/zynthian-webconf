@@ -162,7 +162,7 @@ def make_app():
         (r"/$", DashboardHandler),
         (r"/mockup/capture/(.*\.log)$", CaptureLogStaticFileHandler, {'path': 'mockup/capture'}),
         (r"/mockup/(.*)$", AuthStaticFileHandler, {'path': 'mockup'}),
-        # noVNC client, used by the remote page (mockup/zynremote.html) and the processor GUIs viewer
+        # noVNC client, used by the remote page (mockup/zynremote.html) and the VNC-UI & processor GUIs viewers
         (r"/novnc/(.*)$", AuthStaticFileHandler,
             {'path': os.path.join(os.environ.get('ZYNTHIAN_SW_DIR', '/zynthian/zynthian-sw'), 'noVNC')}),
         # Same-origin bridges for the remote page (ws/wss, see lib/zynremote_handler.py)

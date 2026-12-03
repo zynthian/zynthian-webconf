@@ -114,6 +114,9 @@
 									{% try %}{% if 'novnc0_uri' in info %}
 									<li><a href="{{ info['novnc0_uri'] }}" target="_blank">VNC-UI</a></li>
 									{% end %}{% except %}{% end %}
+									{% try %}{% if 'mockup_uri' in info %}
+									<li><a href="{{ info['mockup_uri'] }}" target="_blank">VNC-UI Mockup</a></li>
+									{% end %}{% except %}{% end %}
 									{% try %}{% if 'novnc1_uri' in info %}
 									<li><a href="{{ info['novnc1_uri'] }}" target="_blank">VNC-Engines</a></li>
 									{% end %}{% except %}{% end %}

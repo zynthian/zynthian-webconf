@@ -80,16 +80,17 @@ def port_open(port):
     return False
 
 
-def novnc_viewer_url(request, ws_path):
+def novnc_viewer_url(request, ws_path, resize="remote"):
     """URL of noVNC's own viewer (served by webconf at /novnc/), connected to a webconf VNC bridge.
-    host & port are explicit: without them, noVNC resolves "path" relative to /novnc/vnc.html."""
+    host & port are explicit: without them, noVNC resolves "path" relative to /novnc/vnc.html.
+    resize: noVNC resize mode ("remote" resizes the remote desktop, "scale" scales it locally)"""
     from urllib.parse import urlencode
     from tornado.httputil import split_host_and_port
     host, port = split_host_and_port(request.host)
     if port is None:
         port = 443 if request.protocol == "https" else 80
     params = {"host": host, "port": port, "encrypt": int(request.protocol == "https"),
-              "path": ws_path.lstrip("/"), "autoconnect": 1, "resize": "remote", "reconnect": 1}
+              "path": ws_path.lstrip("/"), "autoconnect": 1, "resize": resize, "reconnect": 1}
     return "/novnc/vnc.html?" + urlencode(params)
 
 # ------------------------------------------------------------------------------

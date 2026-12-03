@@ -114,13 +114,21 @@ class ZynthianBasicHandler(tornado.web.RequestHandler):
             info['modui_uri'] = "http://{}:8888".format(self.request.host)
 
         # If VNC Server is enabled, add access URI to info
+        from lib.zynremote_handler import novnc_viewer_url, port_open, KASMVNC_PORT
         if self.is_service_active("novnc0"):
-            # Zynthian remote page (V5 mockup + noVNC viewer + piano/keys/MIDI over websocket).
+            # Display (VNC-UI): the VNC window itself, with no mockup around it
+            if port_open(KASMVNC_PORT):
+                # KasmVNC (containerized zynthian) has its own web client
+                info['novnc0_uri'] = f"https://{self.request.host_name}:{KASMVNC_PORT}/?resize=scale"
+            else:
+                # noVNC served & bridged by webconf (same origin, no VNC password). The display
+                # has a fixed size => scale it to the window instead of resizing the remote.
+                info['novnc0_uri'] = novnc_viewer_url(self.request, "/zynremote/vnc", resize="scale")
+            # Zynthian remote page (V5 mockup + VNC viewer + piano/keys/MIDI over websocket).
             # Its connections are bridged by webconf (lib/zynremote_handler.py): works on http & https.
-            info['novnc0_uri'] = f"{self.request.protocol}://{self.request.host}/mockup/zynremote.html"
+            info['mockup_uri'] = f"{self.request.protocol}://{self.request.host}/mockup/zynremote.html"
         if self.is_service_active("vncserver1"):
             # Processor GUIs (display :1): noVNC served & bridged by webconf (same origin, no VNC password)
-            from lib.zynremote_handler import novnc_viewer_url
             info['novnc1_uri'] = novnc_viewer_url(self.request, "/zynremote/vnc1")
 
         # If filebrowser is enabled, add access URI to info
