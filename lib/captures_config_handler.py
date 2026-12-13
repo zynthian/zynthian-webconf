@@ -198,13 +198,13 @@ class CapturesConfigHandler(ZynthianBasicHandler):
 
     def do_convert_ogg(self):
         ogg_file_name = os.path.splitext(self.selected_full_path)[0]+'.ogg'
-        cmd = 'oggenc "{}" -o "{}"'.format(
-            self.selected_full_path, ogg_file_name)
+        # No shell: the paths come from the request
+        cmd = ["oggenc", self.selected_full_path, "-o", ogg_file_name]
         try:
             logging.info(cmd)
-            subprocess.check_output(cmd, stderr=subprocess.STDOUT, shell=True)
+            subprocess.check_output(cmd, stderr=subprocess.STDOUT)
         except Exception as e:
-            return e.output
+            return getattr(e, "output", None) or str(e)
         return
 
     def do_save_log(self):
