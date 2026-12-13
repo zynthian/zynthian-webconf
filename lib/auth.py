@@ -25,7 +25,9 @@
 # ********************************************************************
 
 import os
+import hmac
 import ctypes
+import hashlib
 import ctypes.util
 import logging
 from urllib.parse import urlencode
@@ -86,11 +88,43 @@ def is_default_password():
 # ------------------------------------------------------------------------------
 
 
+_fingerprint_cache = (None, "")     # (shadow file stat signature, fingerprint)
+
+
+def password_fingerprint():
+    """Short hash of the root password hash: it changes when the password changes.
+    Cached until /etc/shadow changes."""
+    global _fingerprint_cache
+    try:
+        st = os.stat(SHADOW_FPATH)
+        sig = (st.st_mtime_ns, st.st_size, st.st_ino)
+        if sig == _fingerprint_cache[0]:
+            return _fingerprint_cache[1]
+        res = ""
+        with open(SHADOW_FPATH, "r") as fh:
+            for line in fh:
+                fields = line.split(":")
+                if fields[0] == AUTH_USER and len(fields) > 1:
+                    res = hashlib.sha256(fields[1].encode()).hexdigest()[:16]
+                    break
+    except Exception as e:
+        logging.warning(f"Can't get password fingerprint => {e}")
+        sig, res = None, ""
+    _fingerprint_cache = (sig, res)
+    return res
+
+
+def make_login_cookie_value():
+    """Value of the login cookie. It includes the password fingerprint, so changing the
+    password logs out every browser (the cookies were valid for years)."""
+    return f"{AUTH_USER}:{password_fingerprint()}"
+
+
 def get_current_user(handler):
     """Logged user for a request: webconf login cookie, or root while the password is the default one"""
     user = handler.get_secure_cookie("user", max_age_days=COOKIE_MAX_AGE_DAYS)
-    if user:
-        return user
+    if user and hmac.compare_digest(user, make_login_cookie_value().encode()):
+        return AUTH_USER.encode()
     if is_default_password():
         return AUTH_USER.encode()
     return None

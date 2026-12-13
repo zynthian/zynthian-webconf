@@ -73,7 +73,8 @@ class LoginHandler(tornado.web.RequestHandler):
             logging.error(e)
             self.get({"PASSWORD": "Authentication Failure"})
         else:
-            self.set_secure_cookie("user", "root", expires_days=3650, httponly=True, samesite="Lax")
+            self.set_secure_cookie("user", webauth.make_login_cookie_value(), expires_days=3650,
+                                   httponly=True, samesite="Lax")
             self.redirect(webauth.safe_next_url(self.get_argument("next", "")))
 
 
