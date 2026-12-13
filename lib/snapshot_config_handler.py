@@ -33,6 +33,7 @@ import tornado.web
 
 from lib import auth
 from lib.zynthian_config_handler import ZynthianBasicHandler
+from lib.upload_handler import TMP_DIR
 from zyngine.zynthian_legacy_snapshot import zynthian_legacy_snapshot
 
 # ------------------------------------------------------------------------------
