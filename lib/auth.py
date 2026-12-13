@@ -28,7 +28,7 @@ import os
 import ctypes
 import ctypes.util
 import logging
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import tornado.web
 
@@ -101,6 +101,43 @@ def safe_next_url(url, default="/"):
     if url and url.startswith("/") and not url.startswith("//") and "\\" not in url:
         return url
     return default
+
+
+# ------------------------------------------------------------------------------
+# Cross-site requests (CSRF)
+# ------------------------------------------------------------------------------
+
+SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
+
+
+def is_cross_site_request(request):
+    """True for a request that changes something (POST, ...) sent by a page from another site.
+    A browser sends the Origin header (or at least Referer) with these: if the host there
+    isn't this one, a page on another site is using the browser to send the request (with
+    its webconf cookie, or with none while the password is the default one). Requests with
+    neither header don't come from a page in a browser (e.g. curl): they are accepted."""
+    if request.method in SAFE_METHODS:
+        return False
+    source = request.headers.get("Origin") or request.headers.get("Referer")
+    if not source:
+        return False
+    try:
+        source_host = urlsplit(source).netloc
+    except ValueError:
+        source_host = ""
+    # Origin "null" (sandboxed or local page) has no host => refused
+    return source_host.lower() != (request.host or "").lower()
+
+
+class WebconfApplication(tornado.web.Application):
+    """Refuses cross-site requests (403) before any handler runs"""
+
+    def find_handler(self, request, **kwargs):
+        if is_cross_site_request(request):
+            logging.warning(f"Refused cross-site {request.method} {request.uri} from "
+                            f"'{request.headers.get('Origin') or request.headers.get('Referer')}'")
+            return self.get_handler_delegate(request, tornado.web.ErrorHandler, {"status_code": 403})
+        return super().find_handler(request, **kwargs)
 
 
 class AuthMixin:
