@@ -55,7 +55,9 @@ class CapturesConfigHandler(ZynthianBasicHandler):
         config = {}
         self.maxTreeNodeIndex = 0
         if self.get_argument('stream', None, True):
-            self.do_download(self.get_argument('stream').replace("%27", "'"))
+            fpath = self.get_argument('stream').replace("%27", "'")
+            self.check_capture_path(fpath)
+            self.do_download(fpath)
         else:
             captures = []
             captures.append(self.create_node('wav'))
@@ -78,6 +80,9 @@ class CapturesConfigHandler(ZynthianBasicHandler):
             action = 'UPLOAD'
         self.selected_full_path = self.get_argument(
             'ZYNTHIAN_CAPTURES_FULLPATH').replace("%27", "'")
+        if action in ('REMOVE', 'RENAME', 'DOWNLOAD', 'CONVERT_OGG'):
+            self.check_capture_path(self.selected_full_path)
+            self.check_capture_path(self.get_argument('ZYNTHIAN_CAPTURES_FULLPATH'))
         if action:
             errors = {
                 'REMOVE': lambda: self.do_remove(),
@@ -90,6 +95,22 @@ class CapturesConfigHandler(ZynthianBasicHandler):
 
         if (action not in ('DOWNLOAD', 'SAVE_LOG')):
             self.get(errors)
+
+    @staticmethod
+    def is_in_dir(fpath, dpath):
+        """True if fpath is inside directory dpath (links resolved), not dpath itself"""
+        try:
+            real = os.path.realpath(fpath)
+            base = os.path.realpath(dpath)
+            return real != base and os.path.commonpath([real, base]) == base
+        except (ValueError, TypeError):
+            return False
+
+    def check_capture_path(self, fpath):
+        """The actions on captures only accept files in the captures directory"""
+        if not self.is_in_dir(fpath, CapturesConfigHandler.CAPTURES_DIRECTORY):
+            logging.error(f"Refused capture path outside of the captures directory: '{fpath}'")
+            raise tornado.web.HTTPError(403)
 
     def do_remove(self):
         logging.info("Removing {}".format(self.selected_full_path))
@@ -133,7 +154,11 @@ class CapturesConfigHandler(ZynthianBasicHandler):
 
         if dirpath:
             title = rename
-            rename = rename.replace(" ", "_")
+            # A file name, in the same directory
+            rename = os.path.basename(rename.replace("\\", "/")).replace(" ", "_")
+            if rename in ("", ".", ".."):
+                logging.error("Can't rename: Invalid destination file name")
+                return
             dest_fpath = dirpath + "/" + rename + fext
             logging.info("Renaming capture: {} => {}".format(
                 src_fpath, dest_fpath))
@@ -221,6 +246,10 @@ class CapturesConfigHandler(ZynthianBasicHandler):
             fname = capture_log_title.replace(" ", "_")
         else:
             fname = self.get_argument('ZYNTHIAN_CAPTURES_LOG_FNAME')
+        # A file name, in the captures directory
+        fname = os.path.basename((fname or "").replace("\\", "/"))
+        if fname in (".", ".."):
+            fname = ""
 
         if fname:
             fpath = CapturesConfigHandler.CAPTURES_DIRECTORY + "/" + fname + ".log"
@@ -301,6 +330,9 @@ class CapturesConfigHandler(ZynthianBasicHandler):
 
     def install_file(self, fpath):
         logging.info(fpath)
+        # Only uploaded files (see upload_handler) can be installed
+        if not self.is_in_dir(fpath, TMP_DIR):
+            raise Exception(f"'{fpath}' is not an uploaded file")
         fname = os.path.basename(fpath)
         destination = "{}/{}".format(
             CapturesConfigHandler.CAPTURES_DIRECTORY, fname)
