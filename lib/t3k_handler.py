@@ -136,7 +136,7 @@ class T3kConfigHandler(ZynthianBasicHandler):
                 </body>
                 </html>
                 """)
-            except Exceptions as e:
+            except Exception as e:
                 logging.error(f"Cannot start local server: {e}")
                 error="Cannot start local server."
 
@@ -151,7 +151,7 @@ class T3kConfigHandler(ZynthianBasicHandler):
         }
         try:
             error = zynconf.save_config(config, updsys=True)
-        except Exceptions as e:
+        except Exception as e:
             error = "Cannot store Tone 3000 API key."
         return(error)
 
