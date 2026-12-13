@@ -181,6 +181,10 @@ class UploadHandler(tornado.web.RequestHandler):
             self.finish()
 
     def prepare(self):
+        # The body is streamed to disk before post() runs: check the login here
+        if self.request.method not in ("GET", "HEAD") and not self.current_user:
+            raise tornado.web.HTTPError(403)
+
         destinationPath = None
         try:
             global MAX_STREAMED_SIZE

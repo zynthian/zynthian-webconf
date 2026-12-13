@@ -71,6 +71,7 @@ class CapturesConfigHandler(ZynthianBasicHandler):
 
             super().get("captures.html", "Captures", config, errors)
 
+    @tornado.web.authenticated
     def post(self):
         action = self.get_argument('ZYNTHIAN_CAPTURES_ACTION', None)
         if not action and self.get_argument('INSTALL_FPATH', None):

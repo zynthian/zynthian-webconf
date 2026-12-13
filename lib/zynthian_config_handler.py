@@ -65,6 +65,11 @@ class ZynthianBasicHandler(tornado.web.RequestHandler):
         return auth.get_current_user(self)
 
     def prepare(self):
+        # Only "get" methods are decorated with @tornado.web.authenticated. Refuse any
+        # other method (POST, ...) without a login, so a handler can't miss it.
+        if self.request.method not in ("GET", "HEAD") and not self.current_user:
+            raise tornado.web.HTTPError(403)
+
         zynconf.load_config()
         zynconf.load_midi_config()
 
