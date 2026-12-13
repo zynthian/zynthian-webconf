@@ -68,6 +68,7 @@ class UploadPostDataStreamer(MultiPartStreamer):
     def __init__(self, webSocketHandler, destinationPath, total):
         self.webSocketHandler = webSocketHandler
         self.destinationPath = destinationPath
+        self.saved_files = []
         super().__init__(total)
         # super().__init__(total, tmp_dir=TMP_DIR)
 
@@ -115,12 +116,25 @@ class UploadPostDataStreamer(MultiPartStreamer):
 
     def data_complete(self):
         super().data_complete()
+        self.saved_files = []
         for part in self.parts:
             if part.get_size() > 0:
-                destinationFilename = part.get_filename()
-                logging.info(part.get_name())
-                logging.info("destinationPath: " + self.destinationPath)
-                part.move(self.destinationPath + "/" + destinationFilename)
+                fname = upload_file_name(part.get_filename())
+                if not fname:
+                    logging.error(f"Invalid upload file name: '{part.get_filename()}'")
+                    continue
+                fpath = self.destinationPath + "/" + fname
+                logging.info(f"Saving upload '{part.get_name()}' => {fpath}")
+                part.move(fpath)
+                self.saved_files.append(fpath)
+
+
+def upload_file_name(fname):
+    """File name from an upload, without any directory (from any OS), or None if invalid"""
+    fname = os.path.basename((fname or "").replace("\\", "/")).strip()
+    if fname in ("", ".", ".."):
+        return None
+    return fname
 
 
 class UploadProgressHandler(ZynthianWebSocketMessageHandler):
@@ -162,15 +176,7 @@ class UploadHandler(tornado.web.RequestHandler):
             # Use parts here!
             response = ''
             try:
-                destinationPath = self.get_argument("destinationPath", TMP_DIR)
-                part_files = []
-                for part in self.ps.parts:
-                    if part.get_size() > 0:
-                        part_files.append(destinationPath +
-                                          "/" + part.get_filename())
-
-                response = ",".join(part_files)
-
+                response = ",".join(self.ps.saved_files)
             except Exception as e:
                 logging.error("Copying uploaded files failed: %s" % e)
 
@@ -181,7 +187,9 @@ class UploadHandler(tornado.web.RequestHandler):
             self.finish
 
     def prepare(self):
-        destinationPath = None
+        # Uploads always go to the temp directory. The handlers that use them move them
+        # from there. A destination from the request would let it write anywhere.
+        destinationPath = TMP_DIR
         try:
             global MAX_STREAMED_SIZE
             if self.request.method.lower() == "post":
@@ -189,7 +197,6 @@ class UploadHandler(tornado.web.RequestHandler):
 
             total = int(self.request.headers.get("Content-Length", "0"))
             client_id = self.get_argument("clientId")
-            destinationPath = self.get_argument("destinationPath", TMP_DIR)
         except Exception as e:
             logging.error("prepare failed: %s" % e)
             total = 0
