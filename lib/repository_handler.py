@@ -23,6 +23,7 @@
 # ********************************************************************
 
 import os
+import re
 import logging
 import tornado.web
 from collections import OrderedDict
@@ -31,6 +32,12 @@ from subprocess import check_output, DEVNULL
 import zynconf
 
 from lib.zynthian_config_handler import ZynthianConfigHandler
+
+
+def version_sort_key(name):
+    """Sort key for version order: numbers compared as numbers"""
+    return [(0, int(t), "") if t.isdigit() else (1, 0, t) for t in re.split(r"(\d+)", name)]
+
 
 # ------------------------------------------------------------------------------
 # GIT Repository Configuration
@@ -81,7 +88,12 @@ class RepositoryHandler(ZynthianConfigHandler):
             else:
                 for repitem in self.repository_list:
                     if version == self.stable_branch + "-last":
-                        stag = self.get_repo_tag_list(repitem[0], flt=self.stable_branch + "-")[-1]
+                        stags = self.get_repo_tag_list(repitem[0], flt=self.stable_branch + "-")
+                        if not stags:
+                            # As set_last_stable_tag.sh: a repository without tag-releases is left as it is
+                            logging.warning(f"No tag-releases in '{repitem[0]}'. Skipping.")
+                            continue
+                        stag = stags[-1]
                     else:
                         stag = version
                     dirty |= self.set_repo_branch(repitem[0], stag)
@@ -185,7 +197,8 @@ class RepositoryHandler(ZynthianConfigHandler):
         else:
             for bline in check_output(f"git -C '{repo_dir}' tag", shell=True).splitlines():
                 result.append(bline.decode("utf-8").strip())
-        result.sort()
+        # Version order (as "sort -V" in set_last_stable_tag.sh): "x-2612.10" after "x-2612.9"
+        result.sort(key=version_sort_key)
         return result
 
     def get_repo_branch_list(self, repo_name):
@@ -218,7 +231,9 @@ class RepositoryHandler(ZynthianConfigHandler):
 
     def get_remote_hash(self, repo, branch):
         path = self.zynthian_base_dir + "/" + repo
-        return check_output(f"git -C {path} ls-remote origin {branch}", encoding="utf-8", shell=True).split()[0]
+        res = check_output(f"git -C {path} ls-remote origin {branch}", encoding="utf-8", shell=True).split()
+        # Unknown in origin => None (different from any local hash)
+        return res[0] if res else None
 
     def set_repo_branch(self, repo_name, branch_name):
         logging.info(f"Changing repository '{repo_name}' to branch '{branch_name}'")
