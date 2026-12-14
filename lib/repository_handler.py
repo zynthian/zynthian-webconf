@@ -166,33 +166,41 @@ class RepositoryHandler(ZynthianConfigHandler):
         }
         return config
 
+    @staticmethod
+    def git(repo_dir, *args, **kwargs):
+        """Run a git command on a repository, without a shell (branch names come from the request)"""
+        return check_output(["git", "-C", repo_dir, *args], encoding="utf-8", **kwargs)
+
+    @staticmethod
+    def valid_ref_name(name):
+        """Branch or tag name that git can't take for an option"""
+        return bool(name) and not name.startswith("-")
+
     def sync_repo(self, repo_name):
         repo_dir = self.zynthian_base_dir + "/" + repo_name
         # Remove all local branches to avoid interferring with update mechanism
-        for branch in check_output(f"git -C '{repo_dir}' branch", encoding="utf-8", shell=True).split("\n"):
+        for branch in self.git(repo_dir, "branch", "--format=%(refname:lstrip=2)").splitlines():
             try:
-                check_output(f"git -C '{repo_dir}' branch -D {branch}", encoding="utf-8", shell=True, stderr=DEVNULL)
+                self.git(repo_dir, "branch", "-D", branch, stderr=DEVNULL)
             except:
                 pass # Ignore failed attempts to delete branch, e.g. cannot delete current branch
-        check_output(f"git -C '{repo_dir}' fetch --tags --prune --prune-tags --force", shell=True)
+        self.git(repo_dir, "fetch", "--tags", "--prune", "--prune-tags", "--force")
 
     def get_repo_tag_list(self, repo_name, flt=None):
-        result = []
         repo_dir = self.zynthian_base_dir + "/" + repo_name
         if flt:
-            for bline in check_output(f"git -C '{repo_dir}' tag -l {flt}*", shell=True).splitlines():
-                result.append(bline.decode("utf-8").strip())
+            lines = self.git(repo_dir, "tag", "-l", flt + "*")
         else:
-            for bline in check_output(f"git -C '{repo_dir}' tag", shell=True).splitlines():
-                result.append(bline.decode("utf-8").strip())
+            lines = self.git(repo_dir, "tag")
+        result = [line.strip() for line in lines.splitlines() if line.strip()]
         result.sort()
         return result
 
     def get_repo_branch_list(self, repo_name):
         result = []
         repo_dir = self.zynthian_base_dir + "/" + repo_name
-        for bline in check_output(f"git -C '{repo_dir}' branch -a", shell=True).splitlines():
-            bname = bline.decode("utf-8").strip()
+        for bline in self.git(repo_dir, "branch", "-a").splitlines():
+            bname = bline.strip()
             if bname.startswith("*"):
                 bname = bname[2:]
             if bname.startswith("remotes/origin/"):
@@ -206,7 +214,7 @@ class RepositoryHandler(ZynthianConfigHandler):
 
     def get_repo_current_branch(self, repo_name):
         repo_dir = self.zynthian_base_dir + "/" + repo_name
-        for bline in check_output(f"git -C '{repo_dir}' branch", encoding="utf-8", shell=True).splitlines():
+        for bline in self.git(repo_dir, "branch").splitlines():
             if bline.startswith("*"):
                 if bline.startswith("* (HEAD detached at "):
                     return bline[20:-1]
@@ -214,32 +222,31 @@ class RepositoryHandler(ZynthianConfigHandler):
 
     def get_local_hash(self, repo):
         path = self.zynthian_base_dir + "/" + repo
-        return check_output(f"git -C {path} rev-parse HEAD", encoding="utf-8", shell=True).strip()
+        return self.git(path, "rev-parse", "HEAD").strip()
 
     def get_remote_hash(self, repo, branch):
         path = self.zynthian_base_dir + "/" + repo
-        return check_output(f"git -C {path} ls-remote origin {branch}", encoding="utf-8", shell=True).split()[0]
+        return self.git(path, "ls-remote", "origin", branch).split()[0]
 
     def set_repo_branch(self, repo_name, branch_name):
         logging.info(f"Changing repository '{repo_name}' to branch '{branch_name}'")
+        if not self.valid_ref_name(branch_name):
+            raise ValueError(f"Invalid branch name '{branch_name}'")
         repo_dir = self.zynthian_base_dir + "/" + repo_name
         current_branch = self.get_repo_current_branch(repo_name)
-        branches = check_output(f"git -C {repo_dir} branch -a", encoding="utf-8", shell=True).split("\n")
-        tags = check_output(f"git -C {repo_dir} tag", encoding="utf-8", shell=True).split("\n")
+        tags = self.git(repo_dir, "tag").splitlines()
         if branch_name != current_branch:
             logging.info(f"... needs change: '{current_branch}' != '{branch_name}'")
+            # Clean modifications
+            self.git(repo_dir, "checkout", ".")
+            self.git(repo_dir, "clean", "-f")
             # If it's a tag release
             if branch_name in tags:
-                # Clean modifications
-                check_output(f"cd {repo_dir}; git checkout .; git clean -f", shell=True)
-                # Remove old tag-branch
-                if branch_name in branches:
-                    check_output(f"git -C {repo_dir} branch -D {branch_name}", shell=True)
-                # Checkout tag to a new or existing branch
-                check_output(f"git -C {repo_dir} checkout tags/{branch_name} -B {branch_name}", shell=True)
+                # Checkout tag to a new or existing (reset) branch
+                self.git(repo_dir, "checkout", f"tags/{branch_name}", "-B", branch_name)
             # If it's a normal branch
             else:
-                check_output(f"cd {repo_dir}; git checkout .; git clean -f; git checkout {branch_name}", shell=True)
+                self.git(repo_dir, "checkout", branch_name)
             return True
         return False
 
