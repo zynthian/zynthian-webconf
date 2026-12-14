@@ -178,7 +178,7 @@ class UploadHandler(tornado.web.RequestHandler):
             # Don't forget to release temporary files.
             self.ps.release_parts()
             self.write(response)
-            self.finish
+            self.finish()
 
     def prepare(self):
         destinationPath = None
