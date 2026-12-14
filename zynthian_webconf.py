@@ -41,7 +41,7 @@ from zyncoder.zyncore import lib_zyncore_init_minimal
 lib_zyncore_init_minimal()
 
 from lib.zynterm_handler import ZyntermHandler
-from lib.auth import WebSocketAuthMixin, AuthStaticFileHandler
+from lib.auth import WebSocketAuthMixin, AuthStaticFileHandler, WebconfApplication
 from lib.filebrowser_proxy import FilebrowserProxyHandler
 from lib.tls_cert import WebconfTLS, CACertHandler
 from lib.zynremote_handler import ZynremoteConfigHandler, ZynremoteUIWebSocketBridge, ZynremoteVNCBridge, ZynremoteAudioProxy
@@ -158,7 +158,7 @@ def make_app():
         # "autoescape": None
     }
 
-    return tornado.web.Application([
+    return WebconfApplication([
         (r"/$", DashboardHandler),
         (r"/mockup/capture/(.*\.log)$", CaptureLogStaticFileHandler, {'path': 'mockup/capture'}),
         (r"/mockup/(.*)$", AuthStaticFileHandler, {'path': 'mockup'}),
