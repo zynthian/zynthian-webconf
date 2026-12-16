@@ -40,6 +40,57 @@ from lib.zynthian_config_handler import ZynthianBasicHandler
 # sys.path.append(os.environ.get('ZYNTHIAN_UI_DIR'))
 
 # ------------------------------------------------------------------------------
+# Basic Markdown for package descriptions (the same rules as the catalog page,
+# index.html in zynthian-packages): each line is a paragraph, lines starting
+# with "- " or "* " are list items, inline **bold**, *italic*, `code` and
+# [text](url). HTML is passed through, and lines that start with a block tag
+# (<p>, <ul>, <li>, ...) are not wrapped in a paragraph.
+# ------------------------------------------------------------------------------
+
+MD_BLOCK_TAG = re.compile(r"^</?(p|ul|ol|li|div|table|tr|td|th|h[1-6]|pre|blockquote|hr)\b", re.I)
+MD_LIST_ITEM = re.compile(r"^[-*]\s+(.*)$")
+
+
+def render_inline_markdown(text):
+    codes = []
+
+    def keep_code(m):
+        codes.append(m.group(1))
+        return f"\0{len(codes) - 1}\0"
+
+    text = re.sub(r"`([^`]+)`", keep_code, text)
+    text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
+    text = re.sub(r"(^|[^*\w])\*(?!\s)([^*]+?)\*(?!\w)", r"\1<i>\2</i>", text)
+    text = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", r'<a href="\2" target="_blank">\1</a>', text)
+    return re.sub(r"\0(\d+)\0", lambda m: f"<code>{codes[int(m.group(1))]}</code>", text)
+
+
+def render_markdown(text):
+    html = ""
+    in_list = False
+    for line in text.split("\n"):
+        line = line.strip()
+        if not line:
+            continue  # blank lines don't end a list (YAML double-quoted strings need them)
+        item = MD_LIST_ITEM.match(line)
+        if in_list and not item:
+            html += "</ul>"
+            in_list = False
+        if item:
+            if not in_list:
+                html += "<ul>"
+                in_list = True
+            html += f"<li>{render_inline_markdown(item.group(1))}</li>"
+        elif MD_BLOCK_TAG.match(line):
+            html += line
+        else:
+            html += f"<p>{render_inline_markdown(line)}</p>"
+    if in_list:
+        html += "</ul>"
+    return html
+
+
+# ------------------------------------------------------------------------------
 # Extra Packages Handler
 # ------------------------------------------------------------------------------
 
@@ -443,10 +494,9 @@ class ExtraPacksHandler(ZynthianBasicHandler):
             info["license"] = yml_info["license"]
         if "description" in yml_info:
             parts = yml_info["description"].split("\n", 1)
-            info["description"] = parts[0]
+            info["description"] = render_inline_markdown(parts[0])
             if len(parts) > 1 and parts[1].strip():
-                ext_desc = parts[1].replace("\n", "</p><p>")
-                info["description_extended"] = f"<p>{ext_desc}</p>"
+                info["description_extended"] = render_markdown(parts[1])
         if "source_url" in yml_info:
             info["source_url"] = yml_info["source_url"]
         if "icon" in yml_info:
