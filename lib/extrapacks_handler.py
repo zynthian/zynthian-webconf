@@ -23,6 +23,7 @@
 # ********************************************************************
 
 import os
+import re
 import sys
 import time
 import logging
@@ -232,6 +233,30 @@ class ExtraPacksHandler(ZynthianBasicHandler):
         with open(self.package_info_cache_fpath, "w") as f:
             yaml.dump(self.pack_info, f)
 
+    @staticmethod
+    def version_key(version):
+        """Sort key for package versions: numeric parts compared as numbers ("0.10" > "0.9"),
+        trailing zeros ignored ("4.0" == "4"), an optional "v" prefix ignored, and a suffix
+        ("1.0-beta", "1.0rc1") sorting before the plain release. None if it isn't a version."""
+        m = re.fullmatch(r"[vV]?(\d+(?:\.\d+)*)(.*)", str(version).strip())
+        if not m:
+            return None
+        release = [int(n) for n in m.group(1).split(".")]
+        while len(release) > 1 and release[-1] == 0:
+            release.pop()
+        suffix = m.group(2).lstrip(".-_+~").lower()
+        return tuple(release), suffix == "", suffix
+
+    @classmethod
+    def is_newer_version(cls, available, installed):
+        """True if version 'available' is newer than version 'installed'."""
+        akey = cls.version_key(available)
+        ikey = cls.version_key(installed)
+        if akey is None or ikey is None:
+            # Not comparable as versions => any change is an update
+            return str(available) != str(installed)
+        return akey > ikey
+
     def check_update(self, info):
         installed_info_fpath = f"{self.installed_packages_dir}/{info['cat']}/{info['name']}/info.yml"
         if os.path.isfile(installed_info_fpath):
@@ -241,10 +266,10 @@ class ExtraPacksHandler(ZynthianBasicHandler):
                     installed_info = yaml.load(yml, Loader=yaml.SafeLoader)
                     # Check version info
                     if 'version' in info:
-                        if 'version' in installed_info and installed_info['version'] < info['version']:
+                        if 'version' not in installed_info:
+                            # Installed from a latest build, now there is a release => update
                             return True
-                        else:
-                            return False
+                        return self.is_newer_version(info['version'], installed_info['version'])
                     # Else try calling script
                     elif 'pack_script' in info:
                         available_git_version = self.get_package_git_version(info)
