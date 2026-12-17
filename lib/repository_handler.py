@@ -111,7 +111,7 @@ class RepositoryHandler(ZynthianConfigHandler):
 
         config = self.get_config_info(version)
         if dirty:
-            self.restart_webconf()
+            self.restart_webconf_flag = True
             config['ZYNTHIAN_MESSAGE'] = {
                 'type': 'html',
                 'content': "<div class='alert alert-success'>Some repo changed its branch. You may want to <a href='/sw-update'>update the software</a> for getting the latest changes.</div>"
