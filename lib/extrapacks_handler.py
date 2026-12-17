@@ -135,7 +135,7 @@ class ExtraPacksHandler(ZynthianBasicHandler):
         try:
             active_tab = self.get_argument('ZYNTHIAN_ACTIVE_TAB')
         except:
-            active_tab = "Soundfonts"
+            active_tab = "all"
 
         config = {
             'packs': self.pack_info,
