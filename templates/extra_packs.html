@@ -1,74 +1,375 @@
 
 <style>
 
-div.tab-content div.tab-pane {
-	background-color: #ffffff;
-	/*border-right: solid 1px #A0A0A0;
-	border-left: solid 1px #A0A0A0;*/
+/* Toolbar: category flag buttons + search box */
+div.packs-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.8em;
+	margin-bottom: 1.5em;
+}
+
+/* Category buttons: joined outline buttons, like the zynthian-packages catalog (Bootstrap 5 btn-outline-dark) */
+div.packs-filters {
+	display: flex;
+	flex-wrap: wrap;
+}
+
+div.packs-filters button.btn {
+	padding: 0.375em 0.75em;
+	margin-left: -1px;
+	border: solid 1px #212529;
+	border-radius: 0;
+	background: transparent;
+	background-image: none;
+	color: #212529;
+	text-shadow: none;
+	box-shadow: none;
+	transition: color .15s, background-color .15s;
+}
+
+div.packs-filters button.btn:first-child {
+	margin-left: 0;
+	border-top-left-radius: 0.375em;
+	border-bottom-left-radius: 0.375em;
+}
+
+div.packs-filters button.btn:last-child {
+	border-top-right-radius: 0.375em;
+	border-bottom-right-radius: 0.375em;
+}
+
+div.packs-filters button.btn:hover,
+div.packs-filters button.btn.active {
+	background-color: #212529;
+	color: #ffffff;
+	position: relative;
+	z-index: 1;
+}
+
+div.packs-filters button.btn:focus,
+div.packs-filters button.btn:active,
+div.packs-filters button.btn.active {
+	outline: none;
+	box-shadow: none;
+}
+
+/* Focus ring only for keyboard navigation (not after a click) */
+div.packs-filters button.btn:focus-visible {
+	box-shadow: 0 0 0 0.2em rgba(33, 37, 41, 0.35);
+	position: relative;
+	z-index: 2;
+}
+
+div.packs-filters button.btn span.count {
+	opacity: 0.6;
+	font-size: 0.9em;
+}
+
+div.packs-search {
+	flex: 0 1 22em;
+	position: relative;
+}
+
+div.packs-search input {
+	padding-left: 2.2em;
+}
+
+div.packs-search i.fa {
+	position: absolute;
+	left: 0.8em;
+	top: 50%;
+	transform: translateY(-50%);
+	color: #909090;
+}
+
+/* Responsive grid of package cards */
+div.packs-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(18em, 1fr));
+	gap: 1.2em;
 }
 
 div.package {
-	padding: 1.5em;
-	padding-top: 0.5em;
-	margin-bottom: 2em;
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	background-color: #f0f0f0;
+	border: solid 1px #d0d0d0;
+	border-radius: 6px;
+	overflow: hidden;
+	box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+	transition: box-shadow 0.2s;
+}
+
+div.package:hover {
+	box-shadow: 0 4px 14px rgba(0,0,0,0.15);
+}
+
+div.package div.image {
+	height: 12em;
+	overflow: hidden;
 	background-color: #e0e0e0;
 }
 
-div.installed {
-	background-color: #e0e0e0;
-	/*background-color: #d0ffd0;*/
-}
-
-div.package div.right_panel {
-	float: right;
-	width: 30%;
-	margin: 1em;
-	margin-right: 0em;
-}
-
-div.package div.right_panel img {
+div.package div.image img {
 	width: 100%;
+	height: 100%;
+	object-fit: cover;
 }
 
-div.package div.right_panel input {
-	margin-top: 0.3em;
+div.package span.badge-category,
+div.package span.badge-installed {
+	position: absolute;
+	top: 0.6em;
+	font-size: 0.75em;
+	padding: 0.3em 0.6em;
+	border-radius: 3px;
+	color: #ffffff;
 }
 
-div.clear {
-	clear: both;
+div.package span.badge-category {
+	right: 0.6em;
+	background-color: rgba(0,0,0,0.75);
 }
 
-div.package div.info {
-	width: 70%;
-	padding-bottom: 1em;
-	border-bottom: solid 1px #A0A0A0;
+div.package span.badge-installed {
+	left: 0.6em;
+	background-color: #3c9a3c;
 }
 
-div.package div.description {
-	padding-top: 1em;
-	padding-bottom: 1.5em;
+div.package div.body {
+	padding: 0.8em 1em 1em 1em;
+	display: flex;
+	flex-direction: column;
+	flex: 1;
 }
 
-div.package div.description a.read_more {
+div.package h3 {
+	font-size: 1.25em;
+	margin: 0 0 0.2em 0;
+}
+
+div.package div.author {
+	font-size: 0.9em;
+	color: #707070;
+	margin-bottom: 0.6em;
+}
+
+div.package div.author a {
 	color: #20A020;
 }
 
-div.package div.description a.read_less {
-	display: none;
-	color: #A02020;
+div.package h3,
+div.package div.image {
+	cursor: pointer;
 }
 
-div.package div.description div.extended {
+div.package div.details {
 	display: none;
 }
 
-div.package div.description p {
+div.package div.description {
+	font-size: 0.9em;
+	margin-bottom: 0.8em;
+}
+
+/* Description text, in the cards and in the details popup */
+.pack-description p {
 	font-size: 1em;
 	color: #505050;
 	margin-top: 0.2em;
-	margin-bottom: 0.2em;
+	margin-bottom: 0.4em;
+	padding: 0;
+	line-height: 1.35em;
+}
+
+/* Lists from the Markdown descriptions: undo the global .content-section ul/li style (no indent, big padding) */
+.pack-description ul {
+	padding-left: 1.5em;
+	margin-top: 0.2em;
+	margin-bottom: 0.6em;
+}
+
+.pack-description li {
+	font-size: 1em;
+	line-height: 1.3em;
+	color: #505050 !important;
+	padding-top: 0.15em;
+	padding-bottom: 0.15em;
+}
+
+div.package div.meta {
+	margin-top: auto;
+}
+
+.pack-meta {
+	padding-top: 0.6em;
+	border-top: solid 1px #d0d0d0;
+	font-size: 0.85em;
+	color: #606060;
+	display: grid;
+	grid-template-columns: auto 1fr;
+	column-gap: 0.6em;
+	row-gap: 0.1em;
+}
+
+.pack-meta b {
+	color: #404040;
+}
+
+.pack-meta b.version {
+	margin-left: 1.5em;
+	margin-right: 0.6em;
+}
+
+.pack-meta span {
+	overflow-wrap: anywhere;
+}
+
+div.package div.actions {
+	display: flex;
+	gap: 0.5em;
+	margin-top: 0.8em;
+}
+
+div.package div.actions input {
+	flex: 1;
+}
+
+/* Details popup: light, like the cards (webconf's modals are dark by default) */
+#packModal {
+	background-color: rgba(0, 0, 0, 0.6);
+}
+
+#packModal div.modal-content {
+	border-radius: 6px;
+	overflow: hidden;
+}
+
+#packModal div.modal-header,
+#packModal div.modal-body,
+#packModal div.modal-footer {
+	background-color: #ffffff;
+	color: #404040;
+}
+
+#packModal div.modal-header .close {
+	color: #404040;
+	font-size: 2em;
+	margin-top: -0.2em;
+}
+
+#packModal h4.modal-title {
+	color: #202020;
+}
+
+#packModal div.modal-footer input {
+	width: auto;
+	min-width: 7em;
+}
+
+#packModal div.modal-header h4 {
+	font-size: 1.5em;
+	margin: 0;
+}
+
+#packModal div.modal-header div.author {
+	color: #707070;
+	margin-top: 0.3em;
+}
+
+#packModal div.modal-header div.author a {
+	color: #20A020;
+}
+
+#packModal div.pack-top {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1.2em;
+	margin-bottom: 1em;
+}
+
+#packModal div.pack-top img {
+	flex: 0 0 40%;
+	width: 40%;
+	min-width: 16em;
+	max-width: 100%;
+	max-height: 20em;
+	object-fit: contain;
+	border-radius: 4px;
+	background-color: #e0e0e0;
+}
+
+#packModal div.pack-top div.pack-meta {
+	flex: 1 1 14em;
+	align-self: start;
+	font-size: 0.95em;
+	border-top: none;
+	padding-top: 0;
+}
+
+/* One text colour for the whole description; only links stand out */
+.pack-description code,
+.pack-description strong,
+.pack-description b,
+.pack-description em {
+	color: inherit;
+}
+
+.pack-description code {
+	padding: 0;
+	font-size: 0.95em;
+	background: none;
+}
+
+#packModal div.pack-description {
+	padding: 0.6em 0.8em;
+	background-color: #f4f4f4;
+	border-radius: 4px;
+}
+
+/* Only one scroll bar. Big windows: the popup fits the window and only the description scrolls.
+   Small or short windows (phones): the description isn't limited and the whole popup scrolls. */
+@media (min-width: 768px) and (min-height: 600px) {
+	#packModal div.modal-content {
+		display: flex;
+		flex-direction: column;
+		max-height: calc(100vh - 60px);
+	}
+
+	#packModal div.modal-body {
+		display: flex;
+		flex-direction: column;
+		flex: 1 1 auto;
+		min-height: 0;
+	}
+
+	#packModal div.pack-top {
+		flex: 0 0 auto;
+	}
+
+	#packModal div.modal-body > div.pack-description {
+		flex: 1 1 auto;
+		min-height: 4em;
+		overflow-y: auto;
+	}
+}
+
+#packModal div.modal-footer input {
+	margin-left: 0.4em;
+}
+
+div.packs-empty {
+	display: none;
+	text-align: center;
+	color: #808080;
+	padding: 3em 0;
 }
 </style>
+
 
 <h2>{{ title }}</h2>
 
@@ -77,67 +378,101 @@ div.package div.description p {
 	<input type="hidden" id="COMMAND" name="COMMAND" value="">
 	<input type="hidden" id="PACKAGE" name="PACKAGE" value="">
 
-    <ul class="nav nav-tabs" role="tablist">
-	{% for pack_type, packs in config['packs'].items() %}
-		{% set _pack_type = pack_type.replace(' ','_') %}
-		<li class="{% if config['ZYNTHIAN_ACTIVE_TAB'] == _pack_type %}active{% end %}">
-			<a id="#{{ _pack_type }}" href="#{{ _pack_type }}" class="tab_anchor" onclick="$('#ZYNTHIAN_ACTIVE_TAB').val('{{ pack_type }}')" role="tab" data-toggle="tab">{{ pack_type }}
-				<span id="pack_type_count_{{ _pack_type }}">({{ len(packs) }})</span>
-			</a>
-		</li>
-	{% end %}
-	</ul>
-
-	<div class="tab-content">
-	{% for pack_type, packs in config['packs'].items() %}
-		{% set _pack_type = pack_type.replace(' ','_') %}
-		<div class="tab-pane {% if config['ZYNTHIAN_ACTIVE_TAB'] == _pack_type %}active{% end %}" id="{{ _pack_type }}">
-		{% for pack_name, info in packs.items() %}
-			{% set _pack_name = pack_name.replace(' ','_') %}
-			<div id="pack_{{ _pack_name }}" class="package {% if info['installed'] %}installed{% end %}">
-
-				<div class="right_panel">
-					<img src="{{ info['image'] }}">
-					{% if not info['installed'] %}
-					<input id="install_{{ pack_name }}" class="btn btn-lg btn-success" type="button" value="Install" onclick="installPackage('{{ pack_name }}')">
-					{% elif 'pack_url' in info %}
-					{% if info['update'] %}
-					<input id="update_{{ pack_name }}" class="btn btn-lg btn-info" type="button" value="Update" onclick="updatePackage('{{ pack_name }}')">
-					{% end %}
-					<input id="uninstall_{{ pack_name }}" class="btn btn-lg btn-danger" type="button" value="Remove" onclick="uninstallPackage('{{ pack_name }}')">
-					{% else %}
-					<input id="none_{{ pack_name }}" class="btn btn-lg btn-warning" type="button" value="Installed!" onclick="">
-					{% end %}
-				</div>
-
-				<h3>{{ info['title'] }}</h3>
-				<div class="info">
-					<b>Author:</b> {{ info['author'] }}{% if info['source_url'] %} (<a href="{{ info['source_url'] }}">source</a>){% end %}<br/>
-					<b>License:</b> {{ info['license'] }}<br/>
-					<b>Content:</b> {{ info['content'] }}<br/>
-					<b>Size:</b> {{ info['size'] }}
-					{% if 'version' in info %}
-					&nbsp;&nbsp;&nbsp;&nbsp;
-					<b>Version:</b> {{ info['version'] }}
-					{% end %}
-					<br/>
-				</div>
-				<div class="description">
-					<p>{% raw info['description'] %}
-					{% if info['description_extended'] %}
-						<a class="read_more" href="javascript:expand_description('pack_{{ _pack_name }}')">[+]</a>
-						<a class="read_less" href="javascript:collapse_description('pack_{{ _pack_name }}')">[-]</a>
-					{% end %}
-					</p>
-					<div class="extended">
-					{% raw info['description_extended'] %}
-					</div>
-				</div>
-				<div class="clear"></div>
-			</div>
+	<div class="packs-toolbar">
+		<div class="packs-filters" id="packs-filters">
+			<button type="button" class="btn" data-filter="all">All Packages
+				<span class="count">({{ sum(len(packs) for packs in config['packs'].values()) }})</span></button>
+			<button type="button" class="btn" data-filter="installed">Installed
+				<span class="count">({{ sum(1 for packs in config['packs'].values() for info in packs.values() if info['installed']) }})</span></button>
+		{% for pack_type in sorted(config['packs']) %}
+			<button type="button" class="btn" data-filter="{{ pack_type }}">{{ pack_type }}
+				<span class="count">({{ len(config['packs'][pack_type]) }})</span></button>
 		{% end %}
 		</div>
+		<div class="packs-search">
+			<i class="fa fa-search"></i>
+			<input type="search" id="packs-search" class="form-control" placeholder="Search by title, author or description..." autocomplete="off">
+		</div>
+	</div>
+
+	<div class="packs-grid" id="packs-grid">
+	{% for pack_type in sorted(config['packs']) %}
+		{% for pack_name, info in sorted(config['packs'][pack_type].items(), key=lambda kv: str(kv[1]['title']).lower()) %}
+			{% set _pack_name = pack_name.replace(' ','_') %}
+			<div id="pack_{{ _pack_name }}" class="package {% if info['installed'] %}installed{% end %}"
+				data-category="{{ pack_type }}" data-installed="{{ 1 if info['installed'] else 0 }}">
+				<div class="image" onclick="show_details('pack_{{ _pack_name }}')"><img src="{{ info['image'] }}" alt="{{ info['title'] }}" loading="lazy"></div>
+				<span class="badge-category">{{ pack_type }}</span>
+				{% if info['installed'] %}<span class="badge-installed">{% if info.get('update') %}Update available{% else %}Installed{% end %}</span>{% end %}
+
+				<div class="body">
+					<h3 onclick="show_details('pack_{{ _pack_name }}')">{{ info['title'] }}</h3>
+					<div class="author">By {{ info['author'] }}{% if info.get('source_url') %} · <a href="{{ info['source_url'] }}" target="_blank">source</a>{% end %}</div>
+
+					<div class="description pack-description">
+						<p>{% raw info['description'] %}</p>
+					</div>
+
+					<div class="meta pack-meta">
+						<b>License</b><span>{{ info['license'] }}</span>
+						<b>Size</b><span>{{ info['size'] }}{% if 'version' in info %}<b class="version">Version</b>{{ info['version'] }}{% end %}</span>
+					</div>
+
+					<!-- Shown in the details popup -->
+					<div class="details">
+						<div class="pack-meta">
+							<b>License</b><span>{{ info['license'] }}</span>
+							<b>Content</b><span>{{ info['content'] }}</span>
+							<b>Size</b><span>{{ info['size'] }}{% if 'version' in info %}<b class="version">Version</b>{{ info['version'] }}{% end %}</span>
+						</div>
+						<div class="pack-description">
+							<p>{% raw info['description'] %}</p>
+							{% raw info['description_extended'] %}
+						</div>
+					</div>
+
+					<div class="actions">
+						<input class="btn btn-primary btn-details" type="button" value="Details" onclick="show_details('pack_{{ _pack_name }}')">
+					{% if not info['installed'] %}
+						<input id="install_{{ pack_name }}" class="btn btn-success" type="button" value="Install" onclick="installPackage('{{ pack_name }}')">
+					{% elif 'pack_url' in info %}
+						{% if info['update'] %}
+						<input id="update_{{ pack_name }}" class="btn btn-success" type="button" value="Update" onclick="updatePackage('{{ pack_name }}')">
+						{% end %}
+						<input id="uninstall_{{ pack_name }}" class="btn btn-danger" type="button" value="Remove" onclick="uninstallPackage('{{ pack_name }}')">
+					{% else %}
+						<input id="none_{{ pack_name }}" class="btn btn-warning" type="button" value="Installed!" onclick="">
+					{% end %}
+					</div>
+				</div>
+			</div>
+		{% end %}
 	{% end %}
+	</div>
+	<div class="packs-empty" id="packs-empty">No packages match the selected category and search.</div>
+
+	<!-- Package details popup, filled from the card by show_details() -->
+	<div id="packModal" class="modal fade" tabindex="-1" role="dialog">
+		<div class="modal-dialog modal-lg" role="document">
+			<div class="modal-content">
+				<div class="modal-header">
+					<button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+					<h4 class="modal-title"></h4>
+					<div class="author"></div>
+				</div>
+				<div class="modal-body">
+					<div class="pack-top">
+						<img src="" alt="">
+						<div class="pack-meta"></div>
+					</div>
+					<div class="pack-description"></div>
+				</div>
+				<div class="modal-footer">
+					<span class="actions"></span>
+					<input class="btn btn-default" type="button" value="Close" data-dismiss="modal">
+				</div>
+			</div>
+		</div>
 	</div>
 
 	<div>
@@ -202,19 +537,62 @@ $(document).ready(function (){
 	$("#loading-div-background").hide();
 });
 
-function expand_description(pack_id) {
-	var selbase = "div#" + pack_id + " div.description";
-	$(selbase + " div.extended").slideDown(500);
-	$(selbase + " a.read_more").hide();
-	$(selbase + " a.read_less").show();
+// Category flag buttons + search box: filter the cards on the client side
+var packsFilter = "all";
+
+function filter_packages() {
+	var query = $("#packs-search").val().trim().toLowerCase();
+	var shown = 0;
+	$("#packs-grid div.package").each(function() {
+		var card = $(this);
+		var ok = packsFilter == "all"
+			|| (packsFilter == "installed" && card.data("installed") == 1)
+			|| card.data("category") == packsFilter;
+		if (ok && query) {
+			ok = card.find("h3, div.author, div.details").text().toLowerCase().indexOf(query) >= 0;
+		}
+		card.toggle(ok);
+		if (ok) shown++;
+	});
+	$("#packs-empty").toggle(shown == 0);
 }
 
-function collapse_description(pack_id) {
-	var selbase = "div#" + pack_id + " div.description";
-	$(selbase + " div.extended").slideUp(500);
-	$(selbase + " a.read_more").show();
-	$(selbase + " a.read_less").hide();
+function select_filter(filter) {
+	var buttons = $("#packs-filters button");
+	if (buttons.filter('[data-filter="' + filter + '"]').length == 0) filter = "all";
+	packsFilter = filter;
+	buttons.removeClass("active");
+	buttons.filter('[data-filter="' + filter + '"]').addClass("active");
+	// Keep the selected category after install/remove (the form posts it back)
+	$("#ZYNTHIAN_ACTIVE_TAB").val(filter);
+	filter_packages();
 }
+
+function show_details(pack_id) {
+	var card = $("#" + pack_id);
+	var modal = $("#packModal");
+	modal.find("h4.modal-title").text(card.find("h3").text());
+	modal.find("div.author").html(card.find("div.author").html());
+	modal.find("div.pack-top img").attr("src", card.find("div.image img").attr("src"));
+	modal.find("div.pack-top div.pack-meta").html(card.find("div.details div.pack-meta").html());
+	modal.find("div.modal-body > div.pack-description").html(card.find("div.details div.pack-description").html()).scrollTop(0);
+	// Same Install/Update/Remove buttons as the card (without ids, they are unique to the card)
+	modal.find("div.modal-footer span.actions").empty().append(
+		card.find("div.actions input").not(".btn-details").clone().removeAttr("id"));
+	modal.modal("show");
+}
+
+$(document).ready(function() {
+	// Hide the popup before the action's confirm/busy message
+	$("#packModal").on("click", "div.modal-footer span.actions input", function() {
+		$("#packModal").modal("hide");
+	});
+	$("#packs-filters").on("click", "button", function() {
+		select_filter($(this).data("filter"));
+	});
+	$("#packs-search").on("input", filter_packages);
+	select_filter($("#ZYNTHIAN_ACTIVE_TAB").val());
+});
 
 function installPackage(pack_name) {
 	if (confirm("Are you sure to install package '" + pack_name + "'?\nIt could take some time to download and install.")) {

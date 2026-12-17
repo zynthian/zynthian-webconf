@@ -23,6 +23,7 @@
 # ********************************************************************
 
 import os
+import re
 import sys
 import time
 import logging
@@ -37,6 +38,57 @@ from subprocess import check_output, getoutput, STDOUT
 from lib.zynthian_config_handler import ZynthianBasicHandler
 
 # sys.path.append(os.environ.get('ZYNTHIAN_UI_DIR'))
+
+# ------------------------------------------------------------------------------
+# Basic Markdown for package descriptions (the same rules as the catalog page,
+# index.html in zynthian-packages): each line is a paragraph, lines starting
+# with "- " or "* " are list items, inline **bold**, *italic*, `code` and
+# [text](url). HTML is passed through, and lines that start with a block tag
+# (<p>, <ul>, <li>, ...) are not wrapped in a paragraph.
+# ------------------------------------------------------------------------------
+
+MD_BLOCK_TAG = re.compile(r"^</?(p|ul|ol|li|div|table|tr|td|th|h[1-6]|pre|blockquote|hr)\b", re.I)
+MD_LIST_ITEM = re.compile(r"^[-*]\s+(.*)$")
+
+
+def render_inline_markdown(text):
+    codes = []
+
+    def keep_code(m):
+        codes.append(m.group(1))
+        return f"\0{len(codes) - 1}\0"
+
+    text = re.sub(r"`([^`]+)`", keep_code, text)
+    text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
+    text = re.sub(r"(^|[^*\w])\*(?!\s)([^*]+?)\*(?!\w)", r"\1<i>\2</i>", text)
+    text = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", r'<a href="\2" target="_blank">\1</a>', text)
+    return re.sub(r"\0(\d+)\0", lambda m: f"<code>{codes[int(m.group(1))]}</code>", text)
+
+
+def render_markdown(text):
+    html = ""
+    in_list = False
+    for line in text.split("\n"):
+        line = line.strip()
+        if not line:
+            continue  # blank lines don't end a list (YAML double-quoted strings need them)
+        item = MD_LIST_ITEM.match(line)
+        if in_list and not item:
+            html += "</ul>"
+            in_list = False
+        if item:
+            if not in_list:
+                html += "<ul>"
+                in_list = True
+            html += f"<li>{render_inline_markdown(item.group(1))}</li>"
+        elif MD_BLOCK_TAG.match(line):
+            html += line
+        else:
+            html += f"<p>{render_inline_markdown(line)}</p>"
+    if in_list:
+        html += "</ul>"
+    return html
+
 
 # ------------------------------------------------------------------------------
 # Extra Packages Handler
@@ -83,7 +135,7 @@ class ExtraPacksHandler(ZynthianBasicHandler):
         try:
             active_tab = self.get_argument('ZYNTHIAN_ACTIVE_TAB')
         except:
-            active_tab = "Soundfonts"
+            active_tab = "all"
 
         config = {
             'packs': self.pack_info,
@@ -232,6 +284,30 @@ class ExtraPacksHandler(ZynthianBasicHandler):
         with open(self.package_info_cache_fpath, "w") as f:
             yaml.dump(self.pack_info, f)
 
+    @staticmethod
+    def version_key(version):
+        """Sort key for package versions: numeric parts compared as numbers ("0.10" > "0.9"),
+        trailing zeros ignored ("4.0" == "4"), an optional "v" prefix ignored, and a suffix
+        ("1.0-beta", "1.0rc1") sorting before the plain release. None if it isn't a version."""
+        m = re.fullmatch(r"[vV]?(\d+(?:\.\d+)*)(.*)", str(version).strip())
+        if not m:
+            return None
+        release = [int(n) for n in m.group(1).split(".")]
+        while len(release) > 1 and release[-1] == 0:
+            release.pop()
+        suffix = m.group(2).lstrip(".-_+~").lower()
+        return tuple(release), suffix == "", suffix
+
+    @classmethod
+    def is_newer_version(cls, available, installed):
+        """True if version 'available' is newer than version 'installed'."""
+        akey = cls.version_key(available)
+        ikey = cls.version_key(installed)
+        if akey is None or ikey is None:
+            # Not comparable as versions => any change is an update
+            return str(available) != str(installed)
+        return akey > ikey
+
     def check_update(self, info):
         installed_info_fpath = f"{self.installed_packages_dir}/{info['cat']}/{info['name']}/info.yml"
         if os.path.isfile(installed_info_fpath):
@@ -241,10 +317,10 @@ class ExtraPacksHandler(ZynthianBasicHandler):
                     installed_info = yaml.load(yml, Loader=yaml.SafeLoader)
                     # Check version info
                     if 'version' in info:
-                        if 'version' in installed_info and installed_info['version'] < info['version']:
+                        if 'version' not in installed_info:
+                            # Installed from a latest build, now there is a release => update
                             return True
-                        else:
-                            return False
+                        return self.is_newer_version(info['version'], installed_info['version'])
                     # Else try calling script
                     elif 'pack_script' in info:
                         available_git_version = self.get_package_git_version(info)
@@ -418,10 +494,9 @@ class ExtraPacksHandler(ZynthianBasicHandler):
             info["license"] = yml_info["license"]
         if "description" in yml_info:
             parts = yml_info["description"].split("\n", 1)
-            info["description"] = parts[0]
+            info["description"] = render_inline_markdown(parts[0])
             if len(parts) > 1 and parts[1].strip():
-                ext_desc = parts[1].replace("\n", "</p><p>")
-                info["description_extended"] = f"<p>{ext_desc}</p>"
+                info["description_extended"] = render_markdown(parts[1])
         if "source_url" in yml_info:
             info["source_url"] = yml_info["source_url"]
         if "icon" in yml_info:

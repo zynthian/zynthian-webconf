@@ -25,6 +25,7 @@
 import zynconf
 import os
 import re
+import glob
 import sys
 import logging
 import tornado.web
@@ -210,9 +211,9 @@ class DashboardHandler(ZynthianBasicHandler):
                         'value': str(self.get_num_of_presets(my_data_dir + "/presets")),
                         'url': "/lib-presets"
                     },
-                    'COLLECTIONS': {
-                        'title': 'Collections',
-                        'value': str(self.get_num_of_dirs(data_dir + "/collections")),
+                    'PACKAGES': {
+                        'title': 'Packages',
+                        'value': str(self.get_num_of_installed_packages()),
                         'url': "/lib-extra-packs"
                     },
                     'USER_SOUNDFONTS': {
@@ -452,6 +453,16 @@ class DashboardHandler(ZynthianBasicHandler):
             logging.error(f"Can't get num of dirs for '{path}' => {e}")
             n = 0
         return n
+
+    @staticmethod
+    def get_num_of_installed_packages():
+        # Installed packages are recorded in $ZYNTHIAN_CONFIG_DIR/packages/<category>/<package>/info.yml
+        packages_dir = os.environ.get('ZYNTHIAN_CONFIG_DIR', "/zynthian/config") + "/packages"
+        try:
+            return len(glob.glob(f"{glob.escape(packages_dir)}/*/*/info.yml"))
+        except Exception as e:
+            logging.error(f"Can't get num of installed packages => {e}")
+            return 0
 
     # This should be reviewed and updated => It's not used currently!'
     @staticmethod
