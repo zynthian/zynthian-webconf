@@ -122,6 +122,14 @@ def get_port_alias(midi_port):
     elif len(midi_port.aliases) > 0:
         return midi_port.aliases[0]
     else:
+        # Under PipeWire the aliases zynthian-ui sets stay in its own process: it publishes each port's friendly
+        # name as JACK metadata instead
+        try:
+            pretty_name = jack.get_property(midi_port.uuid, jack.METADATA_PRETTY_NAME)
+            if pretty_name:
+                return pretty_name[0].decode("utf-8")
+        except Exception:
+            pass
         alias = midi_port.name
         if midi_port.is_input:
             postfix = "OUT"
